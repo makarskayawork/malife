@@ -335,6 +335,19 @@ button.active,.tabs button.active{background:var(--burgundy)!important;color:#ff
 }
 </style>
 
+<style>
+.rhythm-beige .rhythm-stats,.rhythm-beige .rhythm-stats *, .rhythm-beige .rhythm-legend,.rhythm-beige .rhythm-legend *{color:#111!important}
+#focusTimer{background:#fff8f1;border:1px solid #d8c4c6;border-radius:16px;padding:14px;margin:12px 0;color:#6f1838;max-width:520px}
+#focusTimer .ft-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}#focusTimer input{width:75px}#focusTimer button{background:#6f1838;color:white;padding:8px 12px}#focusTimer button.ft-secondary{background:#eaded6;color:#502239}#ftClock{font-size:32px;font-weight:800;font-variant-numeric:tabular-nums}#focusTimer label{font-size:13px}#ftStatus{font-size:13px}#focusTimer [hidden]{display:none!important}
+</style>
+<style>
+/* Greeting and focus timer share one header card. */
+.app>.hero{display:flex!important;align-items:center!important;justify-content:space-between!important;gap:20px!important;flex-wrap:nowrap!important}
+.app>.hero>div:first-child{flex:1 1 0;min-width:0}
+.app>.hero>#focusTimer{flex:0 1 340px;min-width:245px;margin:0!important;align-self:center}
+#focusTimer input{width:75px}
+@media(max-width:760px){.app>.hero{flex-wrap:wrap!important;gap:12px!important}.app>.hero>div:first-child{flex:1 1 150px}.app>.hero>#focusTimer{flex:1 1 245px;min-width:0}}
+</style>
 </head>
 <body><div class="app">
 <header class="top"><div class="brand">мАлиновый кабинет</div><nav class="nav" id="topnav"></nav></header>
@@ -521,5 +534,28 @@ window.addEventListener('resize',()=>renderHeader());
 document.addEventListener('input',e=>{if(e.target&&e.target.id==='workspaceTitle')saveWorkspaceEditor()});
 window.addEventListener('resize',()=>renderHeader());
 page='home';document.getElementById('main').innerHTML=home();render();nav();
+
+// Focus timer: independent of page rendering and navigation.
+(function(){
+const hero=document.querySelector('section.hero');
+if(!hero)return;
+const panel=document.createElement('div');panel.id='focusTimer';
+panel.innerHTML=`<div class="ft-row"><strong>⏱ Таймер фокусирования</strong><button type="button" class="ft-secondary" id="ftDelete">Удалить таймер</button></div><div id="ftControls"><div class="ft-row"><label for="ftMinutes">Минуты</label><input id="ftMinutes" type="number" min="1" max="999" step="1" value="25"><span id="ftClock" aria-live="off">25:00</span></div><div class="ft-row"><button type="button" id="ftStart">Старт</button><button type="button" class="ft-secondary" id="ftPause">Пауза</button><button type="button" class="ft-secondary" id="ftReset">Сброс</button></div><div id="ftStatus" role="status">Выберите время для фокуса.</div></div><button type="button" class="ft-secondary" id="ftRestore" hidden>Добавить таймер</button>`;
+hero.appendChild(panel);
+const el=id=>document.getElementById(id);let remaining=1500,deadline=0,interval=null,audio=null,alarm=null;
+function display(){let n=Math.max(0,Math.ceil(remaining));el('ftClock').textContent=String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0');}
+function stopAlarm(){if(alarm){clearInterval(alarm);alarm=null;}}
+function sound(){try{if(!audio)return;const t=audio.currentTime;for(let i=0;i<3;i++){let o=audio.createOscillator(),g=audio.createGain();o.frequency.value=880;g.gain.setValueAtTime(0.12,t+i*.3);g.gain.exponentialRampToValueAtTime(.001,t+i*.3+.22);o.connect(g);g.connect(audio.destination);o.start(t+i*.3);o.stop(t+i*.3+.23);}}catch(e){}}
+function tick(){remaining=Math.max(0,(deadline-Date.now())/1000);display();if(remaining<=0){clearInterval(interval);interval=null;el('ftMinutes').disabled=false;el('ftStart').textContent='Старт';el('ftStatus').textContent='Время вышло!';sound();alarm=setInterval(sound,1800);}}
+function minutes(){let n=Number(el('ftMinutes').value);return Number.isInteger(n)&&n>=1&&n<=999?n:null;}
+function reset(){clearInterval(interval);interval=null;stopAlarm();let n=minutes();if(n===null){n=25;el('ftMinutes').value=n;}remaining=n*60;el('ftMinutes').disabled=false;el('ftStart').textContent='Старт';el('ftStatus').textContent='Выберите время для фокуса.';display();}
+el('ftMinutes').addEventListener('input',()=>{if(!interval){stopAlarm();let n=minutes();if(n!==null){remaining=n*60;display();}}});
+el('ftStart').onclick=()=>{if(interval)return;stopAlarm();let n=minutes();if(n===null){el('ftStatus').textContent='Введите целое число от 1 до 999.';return;}if(remaining<=0)remaining=n*60;try{const A=window.AudioContext||window.webkitAudioContext;if(A){audio=audio||new A();audio.resume().catch(()=>{});}}catch(e){}deadline=Date.now()+remaining*1000;el('ftMinutes').disabled=true;el('ftStatus').textContent='Фокусируемся…';interval=setInterval(tick,200);tick();};
+el('ftPause').onclick=()=>{stopAlarm();if(interval){tick();if(interval){clearInterval(interval);interval=null;el('ftStatus').textContent='Пауза';el('ftStart').textContent='Продолжить';}}};
+el('ftReset').onclick=reset;
+el('ftDelete').onclick=()=>{reset();el('ftControls').hidden=true;el('ftDelete').hidden=true;el('ftRestore').hidden=false;try{localStorage.setItem('focusTimerHidden','1')}catch(e){}};
+el('ftRestore').onclick=()=>{el('ftControls').hidden=false;el('ftDelete').hidden=false;el('ftRestore').hidden=true;try{localStorage.removeItem('focusTimerHidden')}catch(e){}};
+try{if(localStorage.getItem('focusTimerHidden')==='1')el('ftDelete').click()}catch(e){}display();
+})();
 </script></body></html>
 
